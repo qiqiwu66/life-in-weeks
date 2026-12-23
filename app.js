@@ -61,12 +61,6 @@
     return map;
   }
   for (const v of VIEWS) v.ms = byWeek(v.milestones);
-  const milestonesAt = (k) => VIEWS.flatMap((v) => v.ms.get(k) || []);  // every tab's, for the panel
-
-  // personal notes live in this browser only
-  const NOTES_KEY = "life-in-weeks-notes";
-  const notes = JSON.parse(localStorage.getItem(NOTES_KEY) || "{}");
-  const saveNotes = () => localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
 
   // calendar events by dot (memory only, never saved)
   let calEvents = new Map();
@@ -110,10 +104,9 @@
     for (let w = 0; w < WEEKS; w++) {
       const k = age * WEEKS + w;
       const { start } = weekRange(k);
-      const b = document.createElement("button");
-      b.type = "button";
+      const b = document.createElement("div");
+      b.setAttribute("role", "img");
       b.className = "dot " + (k < NOW ? "past" : k === NOW ? "now" : "future");
-      if (notes[k]) b.classList.add("noted");
       b.dataset.k = k;
       b.setAttribute("aria-label", `Age ${age}, week ${w + 1}`);
       dots[k] = b;
@@ -178,77 +171,11 @@
     tip.style.top = (y + tip.offsetHeight > innerHeight ? e.clientY - 14 - tip.offsetHeight : y) + "px";
   });
   grid.addEventListener("mouseleave", () => tip.classList.remove("show"));
-  grid.addEventListener("click", (e) => { const b = e.target.closest(".dot"); if (b) open(+b.dataset.k); });
-
-  // ── detail panel ──────────────────────────────────────────────────
-  const panel = document.getElementById("panel");
-  const body = document.getElementById("panel-body");
-  let sel = -1;
-
-  function open(k) {
-    if (k < 0 || k >= TOTAL) return;
-    if (sel >= 0) dots[sel].classList.remove("sel");
-    sel = k; dots[k].classList.add("sel");
-
-    const { age, w, start, end } = weekRange(k);
-    const tags = VIEWS.map((v) => [v, periodAt(v, start)])
-      .filter(([v, p]) => p && (v.future || k <= NOW));
-    const diff = k - NOW;
-    const when = NOW < 0 ? "" : diff === 0 ? "this week" : diff < 0 ? `${-diff} weeks ago` : `in ${diff} weeks`;
-    const ms = milestonesAt(k);
-    const evs = calEvents.get(k) || [];
-
-    body.innerHTML = `
-      <h2>Age ${age} · Week ${w + 1}</h2>
-      <p class="dates">${fmt(start)} – ${fmt(addDays(end, -1))}</p>
-      ${tags.map(([v, p]) => `<span class="pill" style="--c:${p.color}" title="${esc(v.label)}">${esc(p.name)}</span>`).join(" ")}
-      <p class="when">${when}</p>
-
-      ${ms.length ? `<h3>Milestones</h3><ul>${ms.map((m) => `<li>${esc(m.title)}<small>${fmt(parse(m.date))}</small></li>`).join("")}</ul>` : ""}
-
-      ${calLoaded
-        ? `<h3>Calendar</h3>${evs.length
-          ? `<ul>${evs.map((ev) => `<li>${ev.link ? `<a href="${esc(ev.link)}" target="_blank" rel="noopener">${esc(ev.title)}</a>` : esc(ev.title)}
-               <small>${ev.allDay ? fmt(ev.start, { weekday: "short", month: "short", day: "numeric" })
-                                  : fmt(ev.start, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</small></li>`).join("")}</ul>`
-          : `<p class="empty">No events this week.</p>`}`
-        : ""}
-
-      <h3>Your note</h3>
-      <textarea id="note" placeholder="What happened this week? What do you want to happen?">${esc(notes[k] || "")}</textarea>
-      <p class="hint">Notes are saved in this browser only.</p>`;
-
-    body.querySelector("#note").addEventListener("input", (e) => {
-      const v = e.target.value.trim();
-      if (v) notes[k] = e.target.value; else delete notes[k];
-      dots[k].classList.toggle("noted", !!v);
-      saveNotes();
-    });
-
-    panel.classList.add("open");
-    panel.setAttribute("aria-hidden", "false");
-  }
-  function close() {
-    panel.classList.remove("open");
-    panel.setAttribute("aria-hidden", "true");
-    if (sel >= 0) { dots[sel].classList.remove("sel"); dots[sel].focus(); }
-    sel = -1;
-  }
-  document.getElementById("close").onclick = close;
-  document.getElementById("prev").onclick = () => open(sel - 1);
-  document.getElementById("next").onclick = () => open(sel + 1);
-  document.addEventListener("keydown", (e) => {
-    if (sel < 0 || e.target.tagName === "TEXTAREA") return;
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -WEEKS, ArrowDown: WEEKS }[e.key];
-    if (step) { e.preventDefault(); open(sel + step); }
-    if (e.key === "Escape") close();
-  });
 
   // ── Google Calendar (read-only, in the browser, nothing stored) ──
   const gc = C.googleCalendar || {};
   const msgEl = document.getElementById("gcal-msg");
   const msg = (t) => { if (msgEl) msgEl.textContent = t; };
-  let calLoaded = false;
 
   document.getElementById("gcal")?.addEventListener("click", () => {
     if (!gc.clientId) return msg("Add your Google OAuth client ID to config.js (see README).");
@@ -298,7 +225,6 @@
     }
 
     calEvents = next;
-    calLoaded = true;
     for (const list of calEvents.values()) list.sort((a, b) => a.start - b.start);
 
     // shade by activity, scaled to your busiest-ish week (90th percentile)
@@ -311,6 +237,5 @@
     });
     msg(`Loaded ${count.toLocaleString()} events across ${calEvents.size.toLocaleString()} weeks.`);
     document.body.classList.add("mode-cal");
-    if (sel >= 0) open(sel);
   }
 })();

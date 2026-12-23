@@ -3,8 +3,7 @@
 A 90-year life calendar: 90 rows × 52 dots, one dot per week, inspired by Wait But Why's "Your Life in Weeks".
 
 - Dots are colored by life stage. Past weeks are filled, future weeks are outlines, and this week pulses.
-- Hover over a dot to see its date. Click it to open a panel with the date range, life stage, milestones, calendar events, and a personal note.
-- Once a dot's panel is open, ← → move one week and ↑ ↓ move one year. Esc closes the panel.
+- Hover over a dot to see its date, plus any milestone or photo for that week.
 - Everything you customize is in `config.js`: birthday, life stages, milestones, and Google Calendar settings.
 
 ## Run locally
