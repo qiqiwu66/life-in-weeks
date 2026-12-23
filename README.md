@@ -10,7 +10,7 @@ A 90-year life calendar: 90 rows × 52 dots, one dot per week, inspired by Wait 
 ## Run locally
 
 ```sh
-cd life-in-dots
+cd life-in-weeks
 python3 dev.py
 # open http://localhost:8001
 ```
