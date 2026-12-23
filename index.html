@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Life in Weeks</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <div class="page">
+    <section class="sheet">
+      <div class="content">
+        <h1 id="title">My Life in Weeks</h1>
+
+        <div class="stats" id="stats"></div>
+
+        <div class="tabs" id="tabs" role="tablist" aria-label="Color squares by"></div>
+        <div class="legend" id="legend"></div>
+
+        <div class="grid-wrap">
+          <div class="axis-x caps">Week of the year →</div>
+          <div id="grid"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside id="panel" aria-hidden="true">
+    <div class="panel-head">
+      <span class="caps">Week detail</span>
+      <button type="button" id="prev" aria-label="Previous week">←</button>
+      <button type="button" id="next" aria-label="Next week">→</button>
+      <button type="button" id="close" aria-label="Close">✕</button>
+    </div>
+    <div id="panel-body"></div>
+  </aside>
+
+  <div id="tip" role="tooltip"></div>
+  <script src="app.js"></script>
+</body>
+</html>

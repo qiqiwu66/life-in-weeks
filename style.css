@@ -1,0 +1,233 @@
+/* ─────────────────────────────────────────────────────────────
+   Design tokens: graph-paper notebook / drafting sheet
+   Change these to restyle the whole page.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  /* paper */
+  --paper:        #f7f3e8;   /* page background, cream stock */
+  --paper-raised: #fbf9f2;   /* panel, inputs, tooltip text */
+  --paper-shade:  #efe9d9;   /* hover / selected cell fill */
+
+  /* ink */
+  --ink:       #1f2a5c;      /* navy: text, frames, "now" dot */
+  --ink-soft:  #3f4878;      /* secondary text */
+  --ink-muted: #7c82a0;      /* labels, hints */
+
+  /* lines */
+  --grid-line:        #d6dce3;   /* fine graph-paper rule */
+  --grid-line-strong: #b3bccb;   /* every-10-years rule, axis rules */
+  --frame:            var(--ink);
+  --frame-w:          1.5px;     /* inner frame rules */
+  --frame-w-heavy:    2.5px;     /* outer sheet border */
+
+  /* accents */
+  --now:     var(--ink);
+  --accent:  #2d4a9c;            /* calendar-activity shading */
+  --focus:   #2d4a9c;
+
+  /* type */
+  --font-hand:  "Avenir Next", Avenir, Futura, "Century Gothic", system-ui, sans-serif;
+  --font-caps:  "DIN Condensed", "DIN Alternate", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --font-mast:  "American Typewriter", "Courier Prime", Georgia, serif;
+
+  --future-tint: 7%;             /* how strongly future weeks show their stage color */
+
+  /* layout */
+  --page-margin: 24px;           /* heavy frame's distance from the window edges */
+
+  /* graph paper: one size for the whole page; each week fills one cell */
+  --cell: 12px;
+  --graph: var(--cell);
+  --page-grid: color-mix(in srgb, var(--ink) 9%, transparent);   /* faint navy rule */
+  --graph-paper:
+    linear-gradient(var(--page-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--page-grid) 1px, transparent 1px);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--font-hand);
+  background-color: var(--paper);
+  background-image: var(--graph-paper);
+  background-size: var(--graph) var(--graph);
+  /* --gx/--gy are set by app.js so the page grid runs exactly through the week squares */
+  background-position: var(--gx, 0) var(--gy, 0);
+  color: var(--ink);
+  min-height: 100vh;
+}
+
+/* ── page ─────────────────────────────── */
+.page { padding: var(--page-margin); }
+
+.hand { font-family: var(--font-hand); letter-spacing: .04em; }
+.caps {
+  font-family: var(--font-caps); text-transform: uppercase;
+  font-size: 13px; letter-spacing: .1em; color: var(--ink); font-weight: 600;
+}
+
+
+/* ── the sheet ─────────────────────────── */
+/* Everything sits in one column exactly as wide as the 52 week squares.
+   Its left padding holds the age labels, so text lines up with the squares. */
+.sheet {
+  border: var(--frame-w-heavy) solid var(--frame);
+  min-height: calc(100vh - 2 * var(--page-margin));
+  overflow-x: auto;
+}
+.content {
+  width: calc(54 * var(--cell));
+  padding: calc(3 * var(--cell)) 0 calc(3 * var(--cell)) calc(2 * var(--cell));
+  margin: 0 auto;
+}
+.content > * + * { margin-top: calc(2 * var(--cell)); }
+
+h1 {
+  margin: 0; font-family: var(--font-hand); font-weight: 500;
+  font-size: 32px; line-height: calc(3 * var(--cell)); letter-spacing: .01em;
+}
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--cell); }
+.stats .caps { display: block; font-size: 11px; color: var(--ink-soft); }
+.stats b {
+  display: block; margin-top: 4px; font-weight: 500; font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabs { display: flex; gap: calc(2 * var(--cell)); border-bottom: 1px solid var(--ink); }
+.tabs button {
+  font-family: var(--font-caps); text-transform: uppercase; letter-spacing: .1em;
+  font-size: 13px; font-weight: 600; color: var(--ink-muted);
+  background: none; border: 0; padding: 0 0 6px; margin-bottom: -1px; cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.content > .legend { margin-top: var(--cell); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+.chip i { width: 11px; height: 11px; background: var(--c); }
+
+
+/* ── week grid: drawn on the page's own graph paper ── */
+.axis-x { font-size: 11px; color: var(--ink-soft); margin-bottom: 2px; }
+#grid {
+  display: grid;
+  grid-template-columns: calc(2 * var(--cell)) repeat(52, var(--cell));
+  grid-auto-rows: var(--cell);
+  width: max-content;
+  margin-left: calc(-2 * var(--cell));   /* age labels hang in the left padding */
+}
+.wk, .age {
+  font-family: var(--font-caps); font-size: 9px; color: var(--ink-muted);
+  font-variant-numeric: tabular-nums; line-height: var(--cell); white-space: nowrap;
+}
+.wk { text-align: left; padding-left: 2px; overflow: visible; }
+.age { text-align: right; padding-right: 4px; }
+
+.dot {
+  position: relative; display: block;
+  width: var(--cell); height: var(--cell); margin: 0; padding: 0;
+  border: 0; background: transparent; cursor: pointer;
+}
+/* the square fills the cell between the page's grid lines */
+.dot::before {
+  content: ""; position: absolute; inset: 1px 0 0 1px;
+  background: color-mix(in srgb, var(--c) var(--future-tint), transparent);
+  transition: transform .08s ease;
+}
+.dot.past::before { background: var(--c); }
+.dot.blank::before { background: transparent; }
+/* future weeks on tabs that stop at today: the same light grey as life stage's future */
+.dot.blank.future::before { background: color-mix(in srgb, var(--ink) var(--future-tint), transparent); }
+.dot:hover, .dot:focus-visible { z-index: 2; outline: none; }
+.dot:hover::before, .dot:focus-visible::before {
+  transform: scale(1.5); box-shadow: 0 0 0 1px var(--ink), 0 1px 4px rgba(31,42,92,.25);
+}
+.dot.sel { z-index: 1; }
+.dot.sel::before { box-shadow: 0 0 0 1.5px var(--ink); }
+/* milestone: navy inner frame; note: small navy corner tick */
+.dot.ms::before { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.dot.noted::after {
+  content: ""; position: absolute; top: 1px; right: 0;
+  border-style: solid; border-width: 0 5px 5px 0;
+  border-color: transparent var(--ink) transparent transparent;
+}
+.dot.now::before {
+  background: var(--now);
+  animation: blink 1.6s ease-in-out infinite;
+}
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* calendar-activity mode: shade by how many events that week had */
+body.mode-cal .dot::before { background: transparent; }
+body.mode-cal .dot.ev::before { background: color-mix(in srgb, var(--accent) calc(var(--h) * 100%), var(--paper)); }
+body.mode-cal .dot.now::before { background: var(--now); }
+
+/* ── tooltip ───────────────────────────── */
+#tip {
+  position: fixed; pointer-events: none; z-index: 20;
+  background: var(--ink); color: var(--paper-raised);
+  font-family: var(--font-caps); letter-spacing: .05em; font-size: 13px;
+  padding: 5px 9px; white-space: nowrap;
+  opacity: 0; transition: opacity .1s;
+}
+#tip.show { opacity: 1; }
+
+/* ── detail panel ──────────────────────── */
+#panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 370px; max-width: 100%;
+  background-color: var(--paper-raised);
+  background-image: var(--graph-paper); background-size: var(--graph) var(--graph);
+  border-left: var(--frame-w-heavy) solid var(--frame);
+  box-shadow: -10px 0 30px rgba(31,42,92,.08);
+  transform: translateX(100%); transition: transform .2s ease;
+  overflow-y: auto; z-index: 10; padding: 0 22px 30px;
+}
+#panel.open { transform: none; }
+.panel-head {
+  display: flex; gap: 6px; align-items: center;
+  margin: 0 -22px 14px; padding: 10px 22px;
+  border-bottom: var(--frame-w) solid var(--frame);
+}
+.panel-head .caps { margin-right: auto; }
+.panel-head button {
+  width: 30px; height: 30px; border-radius: 0; color: var(--ink);
+  border: var(--frame-w) solid var(--frame); background: var(--paper); cursor: pointer; font-size: 14px;
+}
+.panel-head button:hover { background: var(--paper-shade); }
+#panel h2 { margin: 4px 0 2px; font-size: 24px; font-weight: 500; }
+#panel .dates { color: var(--ink-soft); margin: 0 0 12px; }
+.pill {
+  display: inline-block; font-family: var(--font-caps); text-transform: uppercase;
+  letter-spacing: .08em; font-size: 12px; font-weight: 600; padding: 3px 9px;
+  border: var(--frame-w) solid var(--c); background: color-mix(in srgb, var(--c) 22%, var(--paper-raised));
+}
+.when { font-size: 13px; color: var(--ink-muted); margin: 8px 0 0; }
+#panel h3 {
+  font-family: var(--font-caps); text-transform: uppercase; letter-spacing: .1em;
+  font-size: 12px; font-weight: 600; color: var(--ink);
+  margin: 22px 0 6px; padding-bottom: 3px; border-bottom: var(--frame-w) solid var(--frame);
+}
+#panel ul { list-style: none; padding: 0; margin: 0; }
+#panel li { padding: 7px 0; border-bottom: 1px solid var(--grid-line); font-size: 14px; }
+#panel li small { color: var(--ink-muted); display: block; }
+#panel li a { color: inherit; }
+#panel .empty { color: var(--ink-muted); font-size: 14px; }
+#panel textarea {
+  width: 100%; min-height: 140px; font: inherit; font-size: 14px; color: var(--ink);
+  line-height: calc(2 * var(--graph)); padding: 0 8px;
+  border: var(--frame-w) solid var(--frame); border-radius: 0; resize: vertical;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--graph) var(--graph);
+  background-attachment: local;
+}
+#panel textarea:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+#panel .hint { font-size: 12px; color: var(--ink-muted); }
+
+@media (max-width: 640px) {
+  :root { --page-margin: 12px; }
+  
