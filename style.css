@@ -18,7 +18,7 @@
   --grid-line-strong: #b3bccb;   /* every-10-years rule, axis rules */
   --frame:            var(--ink);
   --frame-w:          1.5px;     /* inner frame rules */
-  --frame-w-heavy:    2.5px;     /* outer sheet border */
+  --frame-w-heavy:    1.75px;    /* outer sheet border */
 
   /* accents */
   --now:     var(--ink);
@@ -26,11 +26,19 @@
   --focus:   #2d4a9c;
 
   /* type */
-  --font-hand:  "Avenir Next", Avenir, Futura, "Century Gothic", system-ui, sans-serif;
-  --font-caps:  "DIN Condensed", "DIN Alternate", "Arial Narrow", "Helvetica Neue", sans-serif;
-  --font-mast:  "American Typewriter", "Courier Prime", Georgia, serif;
+  /* typewriter: Courier Prime everywhere, falling back to the Mac's typewriter faces */
+  --font-type:  "Courier Prime", "American Typewriter", "Courier New", monospace;
+  --font-hand:  var(--font-type);
+  --font-caps:  var(--font-type);
+  --font-mast:  var(--font-type);
 
   --future-tint: 7%;             /* how strongly future weeks show their stage color */
+
+  /* paper texture: the same two noise layers as the personal site's photos
+     (fine grain + stretched paper fibres) */
+  --paper-texture:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.18'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='paper'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.35 0.08' numOctaves='5' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23paper)' opacity='0.12'/%3E%3C/svg%3E");
 
   /* layout */
   --page-margin: 24px;           /* heavy frame's distance from the window edges */
@@ -48,13 +56,16 @@
 body {
   margin: 0;
   font-family: var(--font-hand);
-  background-color: var(--paper);
-  background-image: var(--graph-paper);
-  background-size: var(--graph) var(--graph);
-  /* --gx/--gy are set by app.js so the page grid runs exactly through the week squares */
-  background-position: var(--gx, 0) var(--gy, 0);
+  background-color: var(--paper);   /* plain paper outside the frame */
   color: var(--ink);
   min-height: 100vh;
+}
+
+/* paper texture over the whole site, including the panel and hover photos */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 50; pointer-events: none;
+  background-image: var(--paper-texture);
+  background-size: 256px 256px, 512px 512px;
 }
 
 /* ── page ─────────────────────────────── */
@@ -63,7 +74,7 @@ body {
 .hand { font-family: var(--font-hand); letter-spacing: .04em; }
 .caps {
   font-family: var(--font-caps); text-transform: uppercase;
-  font-size: 13px; letter-spacing: .1em; color: var(--ink); font-weight: 600;
+  font-size: 13px; letter-spacing: .1em; color: var(--ink); font-weight: 400;
 }
 
 
@@ -72,6 +83,11 @@ body {
    Its left padding holds the age labels, so text lines up with the squares. */
 .sheet {
   border: var(--frame-w-heavy) solid var(--frame);
+  /* graph paper only inside the frame; --gx/--gy are set by app.js so the
+     grid runs exactly through the week squares */
+  background-image: var(--graph-paper);
+  background-size: var(--graph) var(--graph);
+  background-position: var(--gx, 0) var(--gy, 0);
   min-height: calc(100vh - 2 * var(--page-margin));
   overflow-x: auto;
 }
@@ -88,16 +104,16 @@ h1 {
 }
 
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--cell); }
-.stats .caps { display: block; font-size: 11px; color: var(--ink-soft); }
+.stats .caps { display: block; margin-top: 2px; font-size: 11px; color: var(--ink-soft); }
 .stats b {
-  display: block; margin-top: 4px; font-weight: 500; font-size: 22px;
+  display: block; font-weight: 500; font-size: 22px; line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .tabs { display: flex; gap: calc(2 * var(--cell)); border-bottom: 1px solid var(--ink); }
 .tabs button {
   font-family: var(--font-caps); text-transform: uppercase; letter-spacing: .1em;
-  font-size: 13px; font-weight: 600; color: var(--ink-muted);
+  font-size: 13px; font-weight: 400; color: var(--ink-muted);
   background: none; border: 0; padding: 0 0 6px; margin-bottom: -1px; cursor: pointer;
   border-bottom: 3px solid transparent;
 }
@@ -117,6 +133,21 @@ h1 {
   grid-auto-rows: var(--cell);
   width: max-content;
   margin-left: calc(-2 * var(--cell));   /* age labels hang in the left padding */
+  position: relative;
+}
+/* vertical "AGE ↓" label, left of the age numbers, starting at the first row */
+.axis-y {
+  position: absolute; top: var(--cell); right: calc(100% - 10px);   /* same gap from the ages as the week label has from the weeks */
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.axis-y .caps {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-size: 11px; color: var(--ink-soft);
+}
+.axis-y i { position: relative; width: 1px; height: calc(6 * var(--cell)); background: var(--ink-soft); }
+.axis-y i::after {
+  content: ""; position: absolute; left: -3px; bottom: -6px;
+  border: 3.5px solid transparent; border-bottom: 0; border-top: 6px solid var(--ink-soft);
 }
 .wk, .age {
   font-family: var(--font-caps); font-size: 9px; color: var(--ink-muted);
@@ -147,7 +178,9 @@ h1 {
 .dot.sel { z-index: 1; }
 .dot.sel::before { box-shadow: 0 0 0 1.5px var(--ink); }
 /* milestone: navy inner frame; note: small navy corner tick */
-.dot.ms::before { box-shadow: inset 0 0 0 1.5px var(--ink); }
+/* milestones of the current tab: 2px navy outline just inside the square's
+   edge, with a thin paper ring inside that */
+.dot.ms::before { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3.25px var(--paper); }
 .dot.noted::after {
   content: ""; position: absolute; top: 1px; right: 0;
   border-style: solid; border-width: 0 5px 5px 0;
@@ -173,6 +206,9 @@ body.mode-cal .dot.now::before { background: var(--now); }
   opacity: 0; transition: opacity .1s;
 }
 #tip.show { opacity: 1; }
+/* photo sits under the usual hover text */
+#tip.has-photo { width: 260px; white-space: normal; padding-bottom: 9px; }
+#tip.has-photo img { display: block; width: 100%; height: auto; max-height: 300px; object-fit: cover; object-position: top; margin-top: 6px; }
 
 /* ── detail panel ──────────────────────── */
 #panel {
@@ -200,13 +236,13 @@ body.mode-cal .dot.now::before { background: var(--now); }
 #panel .dates { color: var(--ink-soft); margin: 0 0 12px; }
 .pill {
   display: inline-block; font-family: var(--font-caps); text-transform: uppercase;
-  letter-spacing: .08em; font-size: 12px; font-weight: 600; padding: 3px 9px;
+  letter-spacing: .08em; font-size: 12px; font-weight: 400; padding: 3px 9px;
   border: var(--frame-w) solid var(--c); background: color-mix(in srgb, var(--c) 22%, var(--paper-raised));
 }
 .when { font-size: 13px; color: var(--ink-muted); margin: 8px 0 0; }
 #panel h3 {
   font-family: var(--font-caps); text-transform: uppercase; letter-spacing: .1em;
-  font-size: 12px; font-weight: 600; color: var(--ink);
+  font-size: 12px; font-weight: 400; color: var(--ink);
   margin: 22px 0 6px; padding-bottom: 3px; border-bottom: var(--frame-w) solid var(--frame);
 }
 #panel ul { list-style: none; padding: 0; margin: 0; }

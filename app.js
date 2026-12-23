@@ -36,10 +36,10 @@
   // Life stages run into the future; location and hairstyle stop at today.
   const periods = (list) => (list || []).map((s) => ({ ...s, startD: parse(s.start) })).sort((a, b) => a.startD - b.startD);
   const VIEWS = [
-    { id: "stage",    label: "Life stage", periods: periods(C.stages),     future: true },
+    { id: "stage",    label: "Life stage", periods: periods(C.stages),     future: true,  milestones: C.milestones },
     { id: "location", label: "Location",   periods: periods(C.locations),  future: false },
     { id: "hair",     label: "Hairstyle",  periods: periods(C.hairstyles), future: false },
-    { id: "romance",  label: "Romance",    periods: periods(C.romance),    future: false },
+    { id: "romance",  label: "Romance",    periods: periods(C.romance),    future: false, milestones: C.romanceMilestones },
   ];
   const periodAt = (view, d) => view.periods.filter((p) => p.startD <= d).pop() || null;
   const stages = VIEWS[0].periods;
@@ -49,14 +49,19 @@
   const today = new Date();
   const NOW = locate(today) ?? -1;
 
-  // milestones by dot
-  const milestones = new Map();
-  for (const m of C.milestones || []) {
-    const k = locate(parse(m.date));
-    if (k == null) continue;
-    if (!milestones.has(k)) milestones.set(k, []);
-    milestones.get(k).push(m);
+  // milestones by week: each tab has its own list, outlined only on that tab
+  function byWeek(list) {
+    const map = new Map();
+    for (const m of list || []) {
+      const k = locate(parse(m.date));
+      if (k == null) continue;
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(m);
+    }
+    return map;
   }
+  for (const v of VIEWS) v.ms = byWeek(v.milestones);
+  const milestonesAt = (k) => VIEWS.flatMap((v) => v.ms.get(k) || []);  // every tab's, for the panel
 
   // personal notes live in this browser only
   const NOTES_KEY = "life-in-weeks-notes";
@@ -77,7 +82,7 @@
     [(TOTAL - lived - 1).toLocaleString(), `weeks left (to ${YEARS})`],
     [`${((lived / TOTAL) * 100).toFixed(1)}%`, "of the way through"],
     [ageNow, "years old"],
-  ].map(([v, l]) => `<div class="cell"><span class="caps">${l}</span><b>${v}</b></div>`).join("");
+  ].map(([v, l]) => `<div class="cell"><b>${v}</b><span class="caps">${l}</span></div>`).join("");
 
 
   const tabs = document.getElementById("tabs");
@@ -108,7 +113,6 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "dot " + (k < NOW ? "past" : k === NOW ? "now" : "future");
-      if (milestones.has(k)) b.classList.add("ms");
       if (notes[k]) b.classList.add("noted");
       b.dataset.k = k;
       b.setAttribute("aria-label", `Age ${age}, week ${w + 1}`);
@@ -127,6 +131,7 @@
     dots.forEach((b, k) => {
       const p = !view.future && k > NOW ? null : periodAt(view, weekRange(k).start);
       b.classList.toggle("blank", !p);
+      b.classList.toggle("ms", view.ms.has(k));
       if (p) b.style.setProperty("--c", p.color); else b.style.removeProperty("--c");
     });
   }
@@ -134,29 +139,44 @@
 
   // Line the page's graph paper up with the week squares, so the weeks are
   // simply cells of the page grid. Re-run whenever the layout can shift.
+  const sheet = document.querySelector(".sheet");
   function alignPaper() {
-    const r = dots[0].getBoundingClientRect();
+    // measured from the inside edge of the sheet's frame, where its grid starts
+    const r = dots[0].getBoundingClientRect(), s = sheet.getBoundingClientRect();
     const cell = r.width;
     const mod = (n) => (((n % cell) + cell) % cell) + "px";
-    document.body.style.setProperty("--gx", mod(r.left + scrollX));
-    document.body.style.setProperty("--gy", mod(r.top + scrollY));
+    sheet.style.setProperty("--gx", mod(r.left - s.left - sheet.clientLeft + sheet.scrollLeft));
+    sheet.style.setProperty("--gy", mod(r.top - s.top - sheet.clientTop));
   }
   alignPaper();
   addEventListener("resize", alignPaper);
   document.fonts?.ready.then(alignPaper);
-  new ResizeObserver(alignPaper).observe(document.querySelector(".sheet"));
+  new ResizeObserver(alignPaper).observe(sheet);
 
   // tooltip
   const tip = document.getElementById("tip");
   grid.addEventListener("mouseover", (e) => {
     const b = e.target.closest(".dot"); if (!b) return;
     const k = +b.dataset.k, { age, w, start } = weekRange(k);
-    const extra = milestones.has(k) ? " · " + milestones.get(k).map((m) => m.title).join(", ")
+    const extra = view.ms.has(k) ? " · " + view.ms.get(k).map((m) => m.title).join(", ")
                 : calEvents.has(k) ? ` · ${calEvents.get(k).length} events` : "";
-    tip.textContent = `Age ${age}, week ${w + 1} · ${fmt(start)}${extra}`;
+    const label = `Age ${age}, week ${w + 1} · ${fmt(start)}${extra}`;
+    // a period in config.js can have a photo: show it while hovering its weeks
+    // photos are memories: only show them on weeks up to today
+    // milestone squares show just their label, no photo
+    const p = k > NOW || view.ms.has(k) ? null : periodAt(view, start);
+    tip.innerHTML = p?.photo
+      ? `<span>${esc(label)}</span><img src="${esc(p.photo)}" alt="${esc(p.name)}">`
+      : esc(label);
+    tip.classList.toggle("has-photo", !!p?.photo);
     tip.classList.add("show");
   });
-  grid.addEventListener("mousemove", (e) => { tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 14 + "px"; });
+  // follow the cursor, flipping to the other side near the window's edge
+  grid.addEventListener("mousemove", (e) => {
+    const x = e.clientX + 14, y = e.clientY + 14;
+    tip.style.left = (x + tip.offsetWidth > innerWidth ? e.clientX - 14 - tip.offsetWidth : x) + "px";
+    tip.style.top = (y + tip.offsetHeight > innerHeight ? e.clientY - 14 - tip.offsetHeight : y) + "px";
+  });
   grid.addEventListener("mouseleave", () => tip.classList.remove("show"));
   grid.addEventListener("click", (e) => { const b = e.target.closest(".dot"); if (b) open(+b.dataset.k); });
 
@@ -175,7 +195,7 @@
       .filter(([v, p]) => p && (v.future || k <= NOW));
     const diff = k - NOW;
     const when = NOW < 0 ? "" : diff === 0 ? "this week" : diff < 0 ? `${-diff} weeks ago` : `in ${diff} weeks`;
-    const ms = milestones.get(k) || [];
+    const ms = milestonesAt(k);
     const evs = calEvents.get(k) || [];
 
     body.innerHTML = `
