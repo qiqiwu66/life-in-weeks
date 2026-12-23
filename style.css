@@ -125,6 +125,10 @@ h1 {
 .chip i { width: 11px; height: 11px; background: var(--c); }
 
 
+.credit { margin: var(--cell) 0 0; font-size: 12px; line-height: 1; color: var(--ink-soft); }   /* 12px below the grid */
+.credit a { color: var(--ink); text-underline-offset: 2px; }
+.credit a:hover { text-decoration-thickness: 2px; }
+
 /* ── week grid: drawn on the page's own graph paper ── */
 .axis-x { font-size: 11px; color: var(--ink-soft); margin-bottom: 2px; }
 #grid {
